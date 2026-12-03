@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Ciclo",
+  "short_name": "Ciclo",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f0f2ea",
+  "theme_color": "#f0f2ea",
+  "icons": [
+    { "src": "/icons/ciclo-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/icons/ciclo-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+  ]
+}

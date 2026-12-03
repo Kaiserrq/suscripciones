@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CalendarClock, ChevronRight, CircleHelp,
-  Cloud, CloudOff, CreditCard, Database, Figma, GraduationCap, HardDrive, Layers3, LayoutDashboard,
+  Cloud, CloudOff, CreditCard, Database, Download, Figma, GraduationCap, HardDrive, Layers3, LayoutDashboard,
   ListFilter, LockKeyhole, LogOut, Moon, Music2, Pencil, Plus, Repeat2, Search, Sparkles, Sun, Trash2, Wallet, X,
 } from 'lucide-react'
 import {
@@ -10,6 +10,7 @@ import {
 } from './data'
 import Calendar from './Calendar'
 import Globe from './Globe'
+import { isInstalled, requestInstallation } from './install'
 import { useSubscriptions } from './storage'
 
 const views = [
@@ -314,6 +315,59 @@ function Dialog({ children, onClose, heading }) {
   </dialog>
 }
 
+function InstallApp() {
+  const [installed, setInstalled] = useState(isInstalled)
+  const [busy, setBusy] = useState(false)
+  const [showGuide, setShowGuide] = useState(false)
+
+  useEffect(() => {
+    const displayMode = window.matchMedia('(display-mode: standalone)')
+    const sync = () => setInstalled(isInstalled())
+    sync()
+    displayMode.addEventListener('change', sync)
+    window.addEventListener('appinstalled', sync)
+    return () => {
+      displayMode.removeEventListener('change', sync)
+      window.removeEventListener('appinstalled', sync)
+    }
+  }, [])
+
+  async function install() {
+    if (busy) return
+    setBusy(true)
+    const prompted = await requestInstallation()
+    setBusy(false)
+    setInstalled(isInstalled())
+    if (!prompted) setShowGuide(true)
+  }
+
+  if (installed) return null
+
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const android = /Android/.test(navigator.userAgent)
+
+  return <>
+    <button type="button" className="button secondary install-button" aria-haspopup="dialog" aria-disabled={busy || undefined} onClick={install}>
+      <Download size={15} aria-hidden="true" /> Instalar app
+    </button>
+    {showGuide && <Dialog heading="Instalar Ciclo" onClose={() => setShowGuide(false)}>
+      {ios ? <ol className="install-steps">
+        <li>Abre Ciclo en Safari y toca <strong>Compartir</strong>. Si hace falta, búscalo en el menú de página.</li>
+        <li>Elige <strong>Agregar a pantalla de inicio</strong> («Agregar a Inicio» en algunas versiones).</li>
+        <li>Si ves <strong>Abrir como app web</strong>, actívalo. Toca <strong>Agregar</strong>.</li>
+      </ol> : android ? <ol className="install-steps">
+        <li>Abre Ciclo en Chrome y toca <strong>Más</strong> (⋮).</li>
+        <li>Elige <strong>Agregar a pantalla de inicio</strong> y luego <strong>Instalar app</strong>. En algunas versiones, la opción aparece como <strong>Instalar y crear acceso directo</strong>.</li>
+      </ol> : <ul className="install-steps">
+        <li>En <strong>Chrome o Edge</strong>, busca la opción de instalar en la barra de direcciones o en el menú del navegador.</li>
+        <li>En <strong>Safari para Mac</strong>, abre <strong>Archivo</strong> y elige <strong>Añadir al Dock</strong>.</li>
+      </ul>}
+      <div className="dialog-actions"><button className="button primary" type="button" onClick={() => setShowGuide(false)}>Entendido</button></div>
+    </Dialog>}
+  </>
+}
+
 function Editor({ item, today, onClose, save, remove, onResult }) {
   const [fields, setFields] = useState(() => item ? {
     name: item.name, category: item.category, plan: item.plan, amount: item.amount, currency: item.currency,
@@ -456,7 +510,7 @@ function Login({ store, appearance }) {
   }
 
   return <main className="login-page">
-    <header className="login-header"><Brand /><ThemeToggle {...appearance} /></header>
+    <header className="login-header"><Brand /><div className="toolbar-actions"><InstallApp /><ThemeToggle {...appearance} /></div></header>
     <div className="login-layout"><div className="login-visual" aria-hidden="true"><CycleArt intro /></div>
     <section className="login-card" aria-labelledby="login-title">
     <div className="login-symbol"><LockKeyhole size={19} strokeWidth={1.75} aria-hidden="true" /></div>
@@ -554,6 +608,7 @@ export default function App() {
           <span><CalendarDays size={15} /><time dateTime={today}>{formatDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}</time></span>
           <div className="toolbar-actions">
             <span className="sync-indicator">{store.demoMode ? <Database size={14} /> : store.error ? <CloudOff size={15} /> : <Cloud size={15} />}{store.demoMode ? 'Modo local' : store.error ? 'Sin conexión' : store.loading ? 'Sincronizando…' : 'Sincronizado'}</span>
+            <InstallApp />
             <ThemeToggle {...appearance} />
           </div>
         </div>
