@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowDownRight, ArrowLeft, ArrowRight, CalendarDays, CalendarClock, ChevronRight, CircleHelp,
+  ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CalendarClock, ChevronRight, CircleHelp,
   Cloud, CloudOff, CreditCard, Database, Figma, GraduationCap, HardDrive, Layers3, LayoutDashboard,
-  ListFilter, LockKeyhole, LogOut, Music2, Pencil, Plus, Repeat2, Search, Sparkles, Trash2, Wallet, X,
+  ListFilter, LockKeyhole, LogOut, Moon, Music2, Pencil, Plus, Repeat2, Search, Sparkles, Sun, Trash2, Wallet, X,
 } from 'lucide-react'
 import {
   addMonths, categories, currencies, dateKey, defaultItem, describe, formatDate, frequencies, money,
   monthlyTotals, plans,
 } from './data'
+import Calendar from './Calendar'
+import Globe from './Globe'
 import { useSubscriptions } from './storage'
 
 const views = [
@@ -23,6 +25,64 @@ const categoryArt = {
   Almacenamiento: [HardDrive, 'blue'],
   Educación: [GraduationCap, 'leaf'],
   Otros: [CreditCard, 'sand'],
+}
+
+const themeKey = 'ciclo-theme'
+const themeQuery = '(prefers-color-scheme: dark)'
+
+function readTheme() {
+  try {
+    const value = localStorage.getItem(themeKey)
+    return value === 'dark' || value === 'light' ? value : null
+  } catch {
+    return null
+  }
+}
+
+function useTheme() {
+  const [preference, setPreference] = useState(readTheme)
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia(themeQuery).matches)
+  const theme = preference ?? (systemDark ? 'dark' : 'light')
+
+  useEffect(() => {
+    const media = window.matchMedia(themeQuery)
+    const syncSystem = () => setSystemDark(media.matches)
+    const syncPreference = (event) => {
+      if (event.key === themeKey || event.key === null) setPreference(readTheme())
+    }
+    syncSystem()
+    media.addEventListener('change', syncSystem)
+    window.addEventListener('storage', syncPreference)
+    return () => {
+      media.removeEventListener('change', syncSystem)
+      window.removeEventListener('storage', syncPreference)
+    }
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0c1719' : '#f0f2ea'
+  }, [theme])
+
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setPreference(next)
+    try {
+      localStorage.setItem(themeKey, next)
+    } catch {
+      // The current tab can still switch themes when storage is unavailable.
+    }
+  }
+
+  return { theme, toggleTheme }
+}
+
+function ThemeToggle({ theme, toggleTheme }) {
+  const dark = theme === 'dark'
+  return <button className="theme-toggle" type="button" aria-label="Modo oscuro" aria-pressed={dark} title={dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} onClick={toggleTheme}>
+    <Sun size={15} aria-hidden="true" />
+    <Moon size={15} aria-hidden="true" />
+  </button>
 }
 
 function Brand() {
@@ -66,7 +126,7 @@ function Sidebar({ view, onView, demoMode, session, signOut, onHelp }) {
         <button className="help-link" type="button" onClick={onHelp}><CircleHelp size={18} /> Ayuda <ChevronRight className="help-arrow" size={15} /></button>
         <div className="profile">
           <span className="avatar" aria-hidden="true">{demoMode ? <CloudOff size={20} /> : session?.user?.email?.[0]?.toUpperCase() || 'C'}</span>
-          <div className="profile-copy"><strong>{demoMode ? 'Modo demo' : 'Mi cuenta'}</strong><span title={session?.user?.email}>{demoMode ? 'Guardado en este navegador' : session?.user?.email}</span></div>
+          <div className="profile-copy"><strong>{demoMode ? 'Modo local' : 'Mi cuenta'}</strong><span title={session?.user?.email}>{demoMode ? 'Guardado en este navegador' : session?.user?.email}</span></div>
           {!demoMode && <button className="icon-button sign-out" aria-label="Cerrar sesión" type="button" onClick={signOut}><LogOut size={17} /></button>}
         </div>
       </div>
@@ -74,17 +134,71 @@ function Sidebar({ view, onView, demoMode, session, signOut, onHelp }) {
   )
 }
 
-function Orbit({ today }) {
+const keyOutline = 'M82 52H164L179 64V76L169 86H158V77H145V86H132V77H118V86H82A34 34 0 1 1 82 52ZM66 69a13 13 0 1 0-26 0 13 13 0 0 0 26 0Z'
+
+function FloatingKey() {
   return (
-    <div className="orbit" aria-hidden="true">
-      <div className="orbit-ring ring-outer" /><div className="orbit-ring ring-middle" /><div className="orbit-ring ring-inner" />
-      <span className="orbit-dot dot-one" /><span className="orbit-dot dot-two" /><span className="orbit-dot dot-three" />
-      <div className="orbit-axis" />
-      <div className="orbit-chip orbit-wallet"><Wallet size={18} strokeWidth={1.5} /></div>
-      <div className="orbit-chip orbit-repeat"><Repeat2 size={18} strokeWidth={1.7} /></div>
-      <div className="orbit-calendar"><CalendarDays size={19} strokeWidth={1.6} /><strong>{today.slice(-2)}</strong><span>{formatDate(today, { month: 'short' }).replace('.', '')}</span></div>
+    <div className="spending-key">
+      <svg viewBox="0 0 200 144" fill="none">
+        <defs>
+          <linearGradient id="key-face" x1="61" y1="31" x2="110" y2="108" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#f6ffdd" /><stop offset=".21" stopColor="#d9f3ad" />
+            <stop offset=".51" stopColor="#93c9a0" /><stop offset=".54" stopColor="#c9edb5" />
+            <stop offset="1" stopColor="#5caa90" />
+          </linearGradient>
+          <linearGradient id="key-edge" x1="30" y1="67" x2="118" y2="106" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#9fdfad" /><stop offset=".4" stopColor="#4d947b" /><stop offset="1" stopColor="#245044" />
+          </linearGradient>
+          <linearGradient id="key-bevel" x1="31" y1="42" x2="139" y2="97" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#f0ffd9" /><stop offset=".53" stopColor="#c0e7ae" /><stop offset="1" stopColor="#659c81" />
+          </linearGradient>
+        </defs>
+        <g transform="rotate(-29 101 72)" fillRule="evenodd" strokeLinejoin="round">
+          <path d={keyOutline} transform="translate(0 11)" fill="url(#key-edge)" stroke="#336754" strokeWidth="1.3" />
+          <path d={keyOutline} transform="translate(0 6)" fill="url(#key-edge)" stroke="#a9e8b68c" />
+          <path d={keyOutline} transform="translate(0 2)" fill="url(#key-edge)" stroke="#8bcaa3" />
+          <path d={keyOutline} fill="url(#key-face)" stroke="url(#key-bevel)" strokeWidth="1.6" />
+          <circle cx="53" cy="69" r="17.5" stroke="#528971" strokeWidth="1.1" />
+          <circle cx="53" cy="68" r="18.8" stroke="#e4fcc8bb" strokeWidth="1.3" />
+          <path d="M30 60c3-10 11-17 22-17M91 59h69l11 8M99 68h58" stroke="#edfbd2" strokeWidth="1.35" strokeLinecap="round" />
+          <path d="M99 72h58" stroke="#528571" strokeWidth="1.5" strokeLinecap="round" />
+        </g>
+      </svg>
     </div>
   )
+}
+
+function CycleArt({ intro = false }) {
+  return (
+    <div className="cycle-art" aria-hidden="true">
+      <div className="cycle-ring cycle-outer" />
+      <div className="cycle-ring cycle-middle" />
+      <div className="cycle-ring cycle-inner" />
+      <div className="cycle-axis" />
+      {intro ? <>
+        <svg className="cycle-diagram" viewBox="0 0 280 280" fill="none">
+          <g className="cycle-ticks" stroke="#b3ecc193">
+            {Array.from({ length: 32 }, (_, index) => (
+              <path key={index} d={index % 4 === 0 ? 'M140 11v10' : 'M140 11v4'} transform={`rotate(${index * 11.25} 140 140)`} />
+            ))}
+          </g>
+          <path className="cycle-trace" pathLength="1" d="M29 181A119 119 0 0 1 223 55M251 99A119 119 0 0 1 58 226" stroke="#c7f2b6" strokeWidth="1.2" />
+          <g fill="#d1f7bb"><circle cx="29" cy="181" r="2" /><circle cx="251" cy="99" r="2" /><circle cx="140" cy="48" r="2" /><circle cx="140" cy="232" r="2" /></g>
+        </svg>
+        <div className="cycle-core"><Repeat2 size={40} strokeWidth={1.35} /></div>
+        <div className="cycle-node cycle-calendar"><CalendarDays size={21} strokeWidth={1.7} /></div>
+        <div className="cycle-node cycle-card"><CreditCard size={21} strokeWidth={1.7} /></div>
+      </> : <FloatingKey />}
+    </div>
+  )
+}
+
+function Metric({ label, detail, value, icon: Icon, className, onClick }) {
+  return <button type="button" className="metric" onClick={onClick}>
+    <span className={'metric-icon ' + className}><Icon size={20} aria-hidden="true" /></span>
+    <span className="metric-copy"><span className="metric-label">{label}</span><span className="metric-sub">{detail}</span></span>
+    <strong>{value}</strong><ArrowUpRight className="metric-arrow" size={16} aria-hidden="true" />
+  </button>
 }
 
 function Overview({ items, upcoming, today, onView, onTrials }) {
@@ -96,23 +210,19 @@ function Overview({ items, upcoming, today, onView, onTrials }) {
   return (
     <section className="overview" aria-label="Resumen de suscripciones">
       <article className="spending">
-        <Orbit today={today} />
+        <CycleArt />
         <div className="spending-content">
-          <div className="spending-label"><span className="spending-icon"><Wallet size={17} /></span> Gasto mensual estimado</div>
+          <h2 className="spending-label"><Wallet size={19} aria-hidden="true" /> Gasto mensual estimado</h2>
           <div className="total">{money(amount, selectedCurrency)}</div>
           {totals.length > 1
-            ? <div className="currency-switch" aria-label="Moneda">{totals.map(([code]) => <button key={code} type="button" aria-pressed={selectedCurrency === code} onClick={() => setCurrency(code)}>{code}</button>)}</div>
-            : <div className="spending-period">{selectedCurrency} <span /> Suscripciones recurrentes</div>}
+            ? <div className="currency-switch" role="group" aria-label="Moneda">{totals.map(([code]) => <button key={code} type="button" aria-pressed={selectedCurrency === code} onClick={() => setCurrency(code)}>{code}</button>)}</div>
+            : <div className="spending-period"><strong>{selectedCurrency}</strong> Suscripciones recurrentes</div>}
         </div>
       </article>
-      <button type="button" className="metric" onClick={() => onView('upcoming')}>
-        <span className="metric-top"><span className="metric-icon due-icon"><CalendarClock size={19} /></span><ArrowDownRight className="metric-arrow" size={18} /></span>
-        <strong>{dueCount}</strong><span className="metric-label">Vencen pronto</span><span className="metric-sub">En los siguientes 30 días</span>
-      </button>
-      <button type="button" className="metric" onClick={onTrials}>
-        <span className="metric-top"><span className="metric-icon trial-icon"><Sparkles size={19} /></span><ArrowDownRight className="metric-arrow" size={18} /></span>
-        <strong>{trialCount}</strong><span className="metric-label">Pruebas activas</span><span className="metric-sub">Aún en periodo gratuito</span>
-      </button>
+      <div className="metrics">
+        <Metric label="Vencen pronto" detail="Próximos 30 días" value={dueCount} icon={CalendarClock} className="due-icon" onClick={() => onView('upcoming')} />
+        <Metric label="Pruebas activas" detail="En periodo gratuito" value={trialCount} icon={Sparkles} className="trial-icon" onClick={onTrials} />
+      </div>
     </section>
   )
 }
@@ -124,11 +234,12 @@ function Amount({ item }) {
 }
 
 function Subscriptions({ items, view, query, setQuery, filter, setFilter, onEdit, onAdd, loading, unavailable }) {
-  const title = view === 'upcoming' ? 'Calendario de vencimientos' : 'Mis suscripciones'
+  const title = view === 'upcoming' ? 'Próximos vencimientos' : 'Mis suscripciones'
   return (
     <section className="panel subscriptions" aria-labelledby="items-heading">
       <div className="panel-heading">
-        <div><h2 id="items-heading">{title}</h2><p>{view === 'upcoming' ? 'Fechas futuras, en orden de vencimiento.' : 'Todos tus servicios en un solo lugar.'}</p></div>
+        <h2 id="items-heading">{title}</h2>
+        {!loading && !unavailable && <span className="result-count">{items.length} {items.length === 1 ? 'servicio' : 'servicios'}</span>}
       </div>
       <div className="table-tools">
         <label className="search"><Search size={17} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar servicio…" aria-label="Buscar servicio" /></label>
@@ -167,15 +278,15 @@ function Upcoming({ upcoming, onView, onEdit }) {
   const shortlist = upcoming.slice(0, 4)
   return (
     <section className="panel upcoming" aria-labelledby="upcoming-heading">
-      <div className="panel-heading"><span className="upcoming-icon"><CalendarDays size={19} /></span><div><h2 id="upcoming-heading">Lo que viene</h2><p>Próximos vencimientos</p></div></div>
+      <div className="panel-heading"><h2 id="upcoming-heading">Lo que viene</h2><span className="upcoming-icon"><CalendarDays size={18} aria-hidden="true" /></span></div>
       {shortlist.length ? (
-        <ol>{shortlist.map((item) => (
+        <ol className="timeline">{shortlist.map((item) => (
           <li key={item.id}><button type="button" onClick={() => onEdit(item)}>
             <time className={'mini-date' + (item.remaining <= 7 ? ' near' : '')} dateTime={item.due}>
-              <strong>{item.due.slice(-2)}</strong><span>{formatDate(item.due, { month: 'short' }).replace('.', '')}</span>
+              <strong>{item.due.slice(-2)}</strong><span>{formatDate(item.due, { month: 'short' }).replace('.', '')}</span><span className="visually-hidden"> {item.due.slice(0, 4)}</span>
             </time>
-            <span className="upcoming-info"><strong title={item.name}>{item.name}</strong><small>{item.plan === 'trial' ? 'Fin de prueba' : item.plan === 'paid' ? 'Renovación' : 'Vencimiento'}</small></span>
-            <ChevronRight className="upcoming-chevron" size={15} />
+            <span className="upcoming-info"><strong title={item.name}>{item.name}</strong><small>{item.plan === 'trial' ? 'Fin de prueba' : item.plan === 'paid' ? 'Renovación' : 'Vencimiento'} · {item.remaining === 0 ? 'Hoy' : item.remaining === 1 ? 'Mañana' : `En ${item.remaining} días`}</small></span>
+            <ChevronRight className="upcoming-chevron" size={15} aria-hidden="true" />
           </button></li>
         ))}</ol>
       ) : <p className="no-upcoming">Por ahora no hay vencimientos programados.</p>}
@@ -304,12 +415,12 @@ function Help({ demoMode, onClose }) {
   return <Dialog heading="Cómo funciona Ciclo" onClose={onClose}><div className="help-content">
     <p><CalendarDays size={19} /><span><strong>Vencimientos</strong> Las renovaciones recurrentes avanzan según su frecuencia. El calendario reúne las fechas futuras.</span></p>
     <p><Sparkles size={19} /><span><strong>Pruebas gratuitas</strong> La fecha de fin empieza a un mes calendario. Puedes cambiarla o editar el plan cuando termine.</span></p>
-    <p><LockKeyhole size={19} /><span><strong>{demoMode ? 'Modo demo' : 'Cuenta privada'}</strong> {demoMode ? 'Los cambios quedan en este navegador.' : 'Tu lista se sincroniza con la cuenta asociada a tu correo y solo tú puedes acceder a ella.'}</span></p>
+    <p><LockKeyhole size={19} /><span><strong>{demoMode ? 'Modo local' : 'Cuenta privada'}</strong> {demoMode ? 'Los cambios quedan en este navegador.' : 'Tu lista se sincroniza con la cuenta asociada a tu correo y solo tú puedes acceder a ella.'}</span></p>
     <div className="dialog-actions"><button type="button" className="button primary" onClick={onClose}>Entendido</button></div>
   </div></Dialog>
 }
 
-function Login({ store }) {
+function Login({ store, appearance }) {
   const [error, setError] = useState(() => {
     const { search, hash } = window.location
     const parameters = [search, hash].map((value) => new URLSearchParams(value.slice(1)))
@@ -344,10 +455,12 @@ function Login({ store }) {
     }
   }
 
-  return <main className="login-page"><section className="login-card">
-    <Brand />
-    <div className="login-symbol"><LockKeyhole size={30} strokeWidth={1.7} /></div>
-    <h1>Tus suscripciones, a mano.</h1>
+  return <main className="login-page">
+    <header className="login-header"><Brand /><ThemeToggle {...appearance} /></header>
+    <div className="login-layout"><div className="login-visual" aria-hidden="true"><CycleArt intro /></div>
+    <section className="login-card" aria-labelledby="login-title">
+    <div className="login-symbol"><LockKeyhole size={19} strokeWidth={1.75} aria-hidden="true" /></div>
+    <h1 id="login-title">Tus suscripciones, a mano.</h1>
     <p>Solicita un enlace por correo para acceder a tus pagos, pruebas y vencimientos.</p>
     {store.configurationError ? <p className="form-error" role="alert">{store.configurationError}</p> : store.loading
       ? <p role="status">Conectando con tu cuenta…</p>
@@ -361,11 +474,13 @@ function Login({ store }) {
       </form>}
     <div className="login-status" role="status">{sent && <p>Solicitud recibida. Revisa tu bandeja de entrada y el correo no deseado. Si recibiste varios enlaces, abre el más reciente.</p>}</div>
     {error && <p className="form-error" role="alert">{error}</p>}
-  </section></main>
+    </section></div>
+  </main>
 }
 
 export default function App() {
   const store = useSubscriptions()
+  const appearance = useTheme()
   const [view, setView] = useState('home')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
@@ -397,7 +512,7 @@ export default function App() {
     setNotice('')
   }, [owner])
 
-  if (!store.demoMode && !owner) return <Login store={store} />
+  if (!store.demoMode && !owner) return <Login store={store} appearance={appearance} />
 
   const items = store.items.map((item) => ({ ...item, ...describe(item, today) }))
   const upcoming = items.filter((item) => item.remaining >= 0 && item.due).sort((a, b) => a.remaining - b.remaining)
@@ -426,9 +541,9 @@ export default function App() {
   const openEdit = (item) => setEditor({ item })
   const title = { home: 'Resumen', items: 'Suscripciones', upcoming: 'Vencimientos' }[view]
   const description = {
-    home: 'Controla tus pagos, renovaciones y pruebas gratuitas.',
-    items: 'Organiza tus servicios y lleva el registro de cada plan.',
-    upcoming: 'Consulta las próximas renovaciones y fechas de vencimiento.',
+    home: 'Tu gasto recurrente y las próximas fechas de cobro.',
+    items: 'Revisa tus planes de pago y tus pruebas gratuitas.',
+    upcoming: 'Consulta tus renovaciones y el fin de tus pruebas por fecha.',
   }[view]
 
   return (
@@ -437,7 +552,10 @@ export default function App() {
       <main className="main">
         <div className="topline">
           <span><CalendarDays size={15} /><time dateTime={today}>{formatDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}</time></span>
-          <span className="sync-indicator">{store.demoMode ? <Database size={14} /> : <Cloud size={15} />}{store.demoMode ? 'Datos de ejemplo' : store.error ? 'Sin conexión' : store.loading ? 'Sincronizando…' : 'Sincronizado'}</span>
+          <div className="toolbar-actions">
+            <span className="sync-indicator">{store.demoMode ? <Database size={14} /> : store.error ? <CloudOff size={15} /> : <Cloud size={15} />}{store.demoMode ? 'Modo local' : store.error ? 'Sin conexión' : store.loading ? 'Sincronizando…' : 'Sincronizado'}</span>
+            <ThemeToggle {...appearance} />
+          </div>
         </div>
         <header className="page-header">
           <div><h1>{title}</h1><p>{description}</p></div>
@@ -445,6 +563,10 @@ export default function App() {
         </header>
         {store.error && <div className="load-error" role="alert">{store.error} <button type="button" onClick={store.refresh}>Reintentar</button></div>}
         {view === 'home' && <Overview items={items} upcoming={upcoming} today={today} onView={changeView} onTrials={() => { changeView('items'); setFilter('active-trials') }} />}
+        {view === 'upcoming' && <div className="schedule">
+          <Calendar items={items} today={today} onEdit={openEdit} loading={store.loading} unavailable={Boolean(store.error)} />
+          <Globe />
+        </div>}
         <div className={'content-grid' + (view === 'home' ? ' home-grid' : '')}>
           <Subscriptions items={shown} view={view} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} onEdit={openEdit} onAdd={openAdd} loading={store.loading} unavailable={Boolean(store.error)} />
           {view === 'home' && <Upcoming upcoming={upcoming} onView={changeView} onEdit={openEdit} />}

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { dateKey, demoItems } from './data'
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
@@ -23,16 +22,17 @@ if (url || key) {
 
 const demoKey = 'ciclo-subscriptions-v1'
 const demoMode = !url && !key
+const legacySampleIds = new Set(['demo-0', 'demo-1', 'demo-2', 'demo-3', 'demo-4', 'demo-5'])
 
 function readDemo() {
   try {
     const raw = localStorage.getItem(demoKey)
     const saved = raw ? JSON.parse(raw) : null
-    if (Array.isArray(saved)) return saved
+    if (Array.isArray(saved)) return saved.filter((item) => !legacySampleIds.has(item?.id))
   } catch {
-    // Keep the demo available when browser storage is blocked.
+    // The app can still work in memory when browser storage is blocked.
   }
-  return demoItems(dateKey())
+  return []
 }
 
 export function useSubscriptions() {

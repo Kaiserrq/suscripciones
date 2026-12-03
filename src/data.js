@@ -94,19 +94,3 @@ export function defaultItem(today) {
   }
 }
 
-export function demoItems(today) {
-  return [
-    ['Netflix', 'Entretenimiento', 'paid', 44.90, 'monthly', 3],
-    ['Spotify Premium', 'Entretenimiento', 'paid', 20.90, 'monthly', 7],
-    ['Notion Plus', 'Productividad', 'trial', 0, 'monthly', 12],
-    ['Google One', 'Almacenamiento', 'paid', 6.49, 'monthly', 17],
-    ['Figma', 'Diseño', 'trial', 0, 'monthly', 23],
-    ['Duolingo Max', 'Educación', 'paid', 179.90, 'yearly', 37],
-  ].map(([name, category, plan, amount, frequency, offset], index) => {
-    const renewal_date = addDays(today, offset)
-    return {
-      ...defaultItem(today), id: 'demo-' + index, name, category, plan, amount, frequency, renewal_date,
-      start_date: addMonths(renewal_date, -(monthsPerCycle[frequency] ?? 1)),
-    }
-  })
-}
